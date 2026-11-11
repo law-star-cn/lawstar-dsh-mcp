@@ -1,11 +1,19 @@
 # 自动测试 + 发布 npm + 生成 GitHub Release
-# 触发：推送 v* tag 时。需要仓库 Secrets：NPM_TOKEN（npm 访问令牌，Automation 类型）
+# 触发：推送 v* tag 时。
+# 发布鉴权二选一（两条路径都保留，按仓库 Secrets 自动选择）：
+#   1) 仓库 Secrets 里存在 NPM_TOKEN：用 granular + Bypass 2FA 令牌直接发布（当前 1.1.0 用的就是这种，2027-01 前有效）
+#   2) 没有 NPM_TOKEN：走 Trusted Publishing（GitHub OIDC），需先在 npmjs.com 该包 Settings → Trusted Publishing 配置
+#      仓库 law-star-cn/lawstar-dsh-mcp，workflow release.yml，并勾选允许 npm publish
 name: release
 
 on:
   push:
     tags:
       - 'v*'
+
+env:
+  # 供步骤条件判断；空字符串表示未配置
+  NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
 
 jobs:
   test:
@@ -14,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           registry-url: 'https://registry.npmjs.org'
       - name: Install & lint & test
         run: |
@@ -28,18 +36,33 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write # provenance（以及 OIDC 发布）需要
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           registry-url: 'https://registry.npmjs.org'
       - name: Install
         run: npm install --ignore-scripts --legacy-peer-deps
-      - name: Publish to npm
-        run: npm publish --access public
+      - name: Check whether this version is already on npm
+        id: registry
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if npm view "@law-star-cn/lawstar-dsh-mcp@$VERSION" version >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "v$VERSION already published, skip publish"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish with NPM_TOKEN (bypass 2FA)
+        if: steps.registry.outputs.exists == 'false' && env.NPM_TOKEN != ''
+        run: npm publish --access public --provenance
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ env.NPM_TOKEN }}
+      - name: Publish with Trusted Publishing (OIDC)
+        if: steps.registry.outputs.exists == 'false' && env.NPM_TOKEN == ''
+        run: npm publish --access public --provenance
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:

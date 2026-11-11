@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.2.0] - 2026-11-11
+
+- **适配 DSH 0.2.2-rc.1**：peer 依赖升级到 `@deepseek-ai/dsh-mcp-client@0.2.2-rc.1`、`dsh-storage-domain@0.2.2-rc.1`、`schemastery@~3.19.0`、`cordis@~4.1.0`；`engines.dsh` 调整为 `>=0.2.2-rc.1 <0.2.3`
+- **保留 legacy 握手兼容层**：0.2.2 的 MCP SDK 仍是 `@modelcontextprotocol/client@2.2.0`（与 0.2.1 相同），仍会先探测现代协议；法律之星只实现 2025 版 `initialize` 握手，`server/discover` → 404 的 fetch 兼容层继续保留
+- **超时放宽**：`REQUEST_TIMEOUT_MS` 15s → 30s。语义检索冷启动实测可达 15s 以上（`law_statute_list` 曾出现 15.2s），15s 会卡在超时线上造成偶发误判
+- **同步 MCP 工具描述变更**（服务端已上线，插件侧仅文档与引导同步）：
+  - `text` 只写法律问题，不拼法规名/条号
+  - `keyword` 建议传法规完整名称；不确定时先用 `law_statute_list` 查全称；没把握时不传（传错会连带过滤掉正确结果）
+  - `area` 支持空格分隔的多地域组合（如 `"全国 北京"`），逗号无效；多地域会按相关度竞争名额，建议按地域分别调用
+  - `timeliness` 默认「是」（仅现行有效），`"全部"` 放开历史版本；非法值改为返回 `isError:true`
+
 ## [1.1.0] - 2026-10-27
 
 - **适配 DSH 0.2.1-rc.2**：peer 依赖升级到 `@deepseek-ai/dsh-mcp-client@0.2.1-rc.2`、`dsh-storage-domain@0.2.1-rc.2`、`schemastery@~3.18.5`、`cordis@~4.0.5`

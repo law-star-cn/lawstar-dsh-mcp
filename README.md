@@ -2,8 +2,8 @@
 
 DeepSeek Harness 插件：粘贴**法律之星（LawStar）API Key**，即可在对话里使用 `mcp__lawstar__*` 工具检索法规、调取法条原文、识别引用和做幻觉校验。
 
-- 当前版本：**1.1.0**
-- 适配：**DSH 0.2.1-rc.2 / Node ≥ 20**
+- 当前版本：**1.2.0**
+- 适配：**DSH 0.2.2-rc.1 / Node ≥ 20**
 - 默认 profile：`desktop`（`web` 同样可用；以你启动的 profile 为准）
 
 ## 功能
@@ -22,7 +22,7 @@ DeepSeek Harness 插件：粘贴**法律之星（LawStar）API Key**，即可在
 
 ## 安装
 
-前置：DeepSeek Harness 0.2.1-rc.2，Node ≥ 20。
+前置：DeepSeek Harness 0.2.2-rc.1，Node ≥ 20。
 
 ### 让 Agent 安装
 
@@ -51,7 +51,7 @@ dsh plugin --profile desktop add "link:/path/to/lawstar-dsh-mcp"
 ```
 
 安装时如果出现 peer dependency 警告，确认 `@deepseek-ai/dsh-mcp-client` 为
-`0.2.1-rc.2`、`@deepseek-ai/dsh-storage-domain` 为 `0.2.1-rc.2` 即可；DSH 0.2.1
+`0.2.2-rc.1`、`@deepseek-ai/dsh-storage-domain` 为 `0.2.2-rc.1` 即可；DSH 0.2.2
 会拒绝旧版 peer 范围的插件，这是有意的兼容性保护。
 
 ## 使用
@@ -77,6 +77,16 @@ API Key 获取：[法律之星开放平台](https://open.law-star.com) → 控�
 - `mcp__lawstar__law_point_balance` — 查询账户积分余额
 
 > 工具挂载有几秒异步延迟。`lawstar_connect` 默认最多等 10 秒；如果超时，它会明确提示“正在后台挂载”，可再用 `lawstar_status` 确认。重启后已有 Key 会自动恢复，无需重复输入。
+
+### 调用要点（与 MCP 端当前契约一致）
+
+| 参数 | 怎么传 | 说明 |
+|---|---|---|
+| `text` | 只写法律问题本身 | 不要把法规名或条号拼进 `text`；法规名用 `keyword`，条号用 `law_semantic_clause` / `law_law_reference` |
+| `keyword` | 传**法规完整名称** | 法规库体量大、同名与近名法规多，简称会按词元扩散命中多部法规。不确定全称时先用 `law_statute_list` 查；没把握时宁可不传——传错会连带过滤掉正确结果 |
+| `area` | 一次一个地域 | 传 `"全国"` 仅国家层面；传 `"北京"` 仅该地方性法规。需要中央+地方一起取时可传空格组合 `"全国 北京"`（逗号无效），但各地域按相关度竞争名额，建议按地域分别调用 |
+| `timeliness` | `"是"`（默认）/ `"全部"` | 默认只回现行有效；`"全部"` 放开历史版本。注意"全部"不保证前 10 条一定含已失效法规，精确检索旧法请用完整 `keyword` 配合 |
+| `checkTime` | `yyyyMMdd` | 取该日期仍有效的条文版本；返回的 `timeliness` 是该法规**当前**状态，不随 `checkTime` 变化。不保证命中指定法规，需用 `lawName` / `hasExactTitleMatch` 核对 |
 
 ## 配置
 
@@ -104,14 +114,16 @@ API Key 获取：[法律之星开放平台](https://open.law-star.com) → 控�
 
 ## 兼容性说明
 
-本次适配针对 DSH **0.2.1-rc.2**：
+本次适配针对 DSH **0.2.2-rc.1**：
 
-1. `@deepseek-ai/dsh-mcp-client` 从 0.1.x 升级到 0.2.1-rc.2；
-2. 存储域表句柄改用 `domain.table('credentials')`（兼容旧 `domain.tables.get`）；
-3. mcp-client 条目改为完整配置覆盖，不再依赖旧 `entry.options.config`；
-4. 增加法律之星 `server/discover` → 404 的 legacy 握手兼容层；
-5. 工具清单补充 `law_point_balance`；
-6. `lawstar_connect()` 无参数时正确复用已持久化 Key（旧版会被空 `config.apiKey` 挡住）。
+1. `@deepseek-ai/dsh-mcp-client` 与 `dsh-storage-domain` 升级到 `0.2.2-rc.1`，
+   `schemastery` → `~3.19.0`，`cordis` → `~4.1.0`；
+2. mcp-client 的 `streamable-http` 配置结构（`serverName` / `url` / `headers`）在 0.2.2 保持兼容，
+   插件侧 `buildEntryConfig` 无需改动；
+3. `domain.table('credentials')` 与 `ctx.tools.register` 签名保持兼容，存储与工具注册逻辑不变；
+4. **legacy 握手兼容层继续保留**：0.2.2 使用的 MCP SDK 仍是 `@modelcontextprotocol/client@2.2.0`
+   （与 0.2.1 相同），仍会先探测现代协议，法律之星只支持 2025 版 `initialize`；
+5. `REQUEST_TIMEOUT_MS` 由 15s 提高到 30s，避免冷启动慢请求被误判为网络故障。
 
 ## 开发
 
