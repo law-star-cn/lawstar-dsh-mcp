@@ -2,8 +2,8 @@
 
 DeepSeek Harness 插件：粘贴**法律之星（LawStar）API Key**，即可在对话里使用 `mcp__lawstar__*` 工具检索法规、调取法条原文、识别引用和做幻觉校验。
 
-- 当前版本：**1.2.0**
-- 适配：**DSH 0.2.2-rc.1 / Node ≥ 20**
+- 当前版本：**1.3.0**
+- 适配：**DSH 0.3.0-rc.2**（Node.js `^24.22.3 || >=26.13.1`）
 - 默认 profile：`desktop`（`web` 同样可用；以你启动的 profile 为准）
 
 ## 功能
@@ -16,13 +16,13 @@ DeepSeek Harness 插件：粘贴**法律之星（LawStar）API Key**，即可在
   `law_point_balance`
 - 💾 Key 持久化在 DSH 存储域（`~/.dsh/storages`，目录 0700），重启自动恢复
 - 🛠 对话管理：`lawstar_connect` / `lawstar_status` / `lawstar_disconnect`
-- 🩹 **0.2.x 协议兼容**：DSH 0.2.x 的 mcp-client 会先发 `server/discover`，法律之星
+- 🩹 **MCP 协议兼容**：DSH 0.3.0-rc.2 的 mcp-client 仍会先发 `server/discover`，法律之星
   只支持 2025 版 `initialize` 握手；本插件在 fetch 层把这一探测转为 404，让 SDK
   回退到 legacy 握手。没有这个兼容层时，服务器会显示 disconnected。
 
 ## 安装
 
-前置：DeepSeek Harness 0.2.2-rc.1，Node ≥ 20。
+前置：DeepSeek Harness 0.3.0-rc.2，Node.js `^24.22.3 || >=26.13.1`。
 
 ### 让 Agent 安装
 
@@ -51,8 +51,10 @@ dsh plugin --profile desktop add "link:/path/to/lawstar-dsh-mcp"
 ```
 
 安装时如果出现 peer dependency 警告，确认 `@deepseek-ai/dsh-mcp-client` 为
-`0.2.2-rc.1`、`@deepseek-ai/dsh-storage-domain` 为 `0.2.2-rc.1` 即可；DSH 0.2.2
-会拒绝旧版 peer 范围的插件，这是有意的兼容性保护。
+`0.3.0-rc.2`、`@deepseek-ai/dsh-storage-domain` 为 `0.3.0-rc.2`、
+`@deepseek-ai/schemastery` 为 `~3.20.0`、`@deepseek-ai/cordis` 为 `~4.2.0`、
+`zod` 为 `^4.6.6` 即可。DSH 0.3 会拒绝不满足 `engines.dsh` 或旧版 peer 范围的插件，
+这是有意的兼容性保护。
 
 ## 使用
 
@@ -114,16 +116,25 @@ API Key 获取：[法律之星开放平台](https://open.law-star.com) → 控�
 
 ## 兼容性说明
 
-本次适配针对 DSH **0.2.2-rc.1**：
+本次适配针对 DSH **0.3.0-rc.2**（当前 npm `latest`）：
 
-1. `@deepseek-ai/dsh-mcp-client` 与 `dsh-storage-domain` 升级到 `0.2.2-rc.1`，
-   `schemastery` → `~3.19.0`，`cordis` → `~4.1.0`；
-2. mcp-client 的 `streamable-http` 配置结构（`serverName` / `url` / `headers`）在 0.2.2 保持兼容，
-   插件侧 `buildEntryConfig` 无需改动；
-3. `domain.table('credentials')` 与 `ctx.tools.register` 签名保持兼容，存储与工具注册逻辑不变；
-4. **legacy 握手兼容层继续保留**：0.2.2 使用的 MCP SDK 仍是 `@modelcontextprotocol/client@2.2.0`
-   （与 0.2.1 相同），仍会先探测现代协议，法律之星只支持 2025 版 `initialize`；
-5. `REQUEST_TIMEOUT_MS` 由 15s 提高到 30s，避免冷启动慢请求被误判为网络故障。
+1. `engines.dsh` 为 `^0.3.0-rc.2`，`engines.node` 对齐 DSH 0.3 官方要求
+   `^24.22.3 || >=26.13.1`；
+2. peer 依赖对齐到 `@deepseek-ai/dsh-mcp-client@0.3.0-rc.2`、
+   `dsh-storage-domain@0.3.0-rc.2`、`schemastery@~3.20.0`、`cordis@~4.2.0`、
+   `zod@^4.6.6`；
+3. mcp-client 的 `streamable-http` 配置结构（`serverName` / `url` / `headers`）在 0.3.0-rc.2
+   保持兼容，插件侧 `buildEntryConfig` 无需改动；`ctx.tools.register()` 仍接受工具定义并返回
+   disposer，`ctx.tools.get()` 在原生根注册表中仍返回已注册工具；
+4. `domain.table('credentials')`、`ctx.storageDomain.open()`、`ctx.loader.create/update`
+   在 0.3.0-rc.2 保持兼容，凭证存储与受管条目逻辑不变；
+5. **legacy 握手兼容层继续保留**：0.3.0-rc.2 的 mcp-client 仍使用
+   `@modelcontextprotocol/client@2.2.0`，仍会先探测现代协议，法律之星只支持 2025 版 `initialize`；
+6. `REQUEST_TIMEOUT_MS` 保持 30s，避免冷启动慢请求被误判为网络故障。
+
+已在 DSH Desktop `0.3.0-rc.2` 的 `desktop` profile 实际验证：`lawstar-mcp` 与受管
+`mcp-lawstar` 条目均为 `active`，`lawstar_status` 报告 7 个 MCP 工具在线，
+且 `mcp__lawstar__law_point_balance` 调用成功。
 
 ## 开发
 
@@ -133,9 +144,10 @@ npm run lint
 npm run verify-pack
 ```
 
-测试覆盖常量、条目 id、工具清单和 0.2.x mcp-client 配置构造；真实 Harness 集成已用
-`lawstar-test` profile 验证：`lawstar_connect` → 7 个工具上线 → 实际调用
-`mcp__lawstar__law_semantic_clause` 返回《民法典》第五百八十五条。
+测试覆盖 manifest 兼容门槛、常量、条目 id、工具清单、DSH 0.3 mcp-client 配置构造、
+Loader 创建/更新、配置 schema、legacy 协议探测兼容层以及 3 个管理工具的 register/output
+契约。真实 Harness 集成已在 DSH Desktop `0.3.0-rc.2` 验证：
+插件加载 → 恢复凭证并上线 7 个 MCP 工具 → `lawstar_status` 与实际 MCP 工具调用成功。
 
 ## 安全
 

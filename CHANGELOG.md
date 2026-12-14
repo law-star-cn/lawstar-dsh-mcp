@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.0] - 2026-12-15
+
+- **适配 DSH 0.3.0-rc.2（当前最新）**：`engines.dsh` 调整为 `^0.3.0-rc.2`，`engines.node` 对齐官方要求 `^24.22.3 || >=26.13.1`；peer 依赖升级到 `@deepseek-ai/dsh-mcp-client@0.3.0-rc.2`、`dsh-storage-domain@0.3.0-rc.2`、`schemastery@~3.20.0`、`cordis@~4.2.0`、`zod@^4.6.6`
+- **兼容性复核**：0.3.0-rc.2 的 mcp-client 仍支持 `streamable-http` 的 `serverName` / `url` / `headers` 配置；`ctx.tools.register()`、`ctx.storageDomain.open()`、`domain.table()`、`ctx.loader.create/update` 与现有实现兼容，业务代码逻辑无需改动
+- **保留 legacy 握手兼容层**：0.3.0-rc.2 使用的 MCP SDK 仍为 `@modelcontextprotocol/client@2.2.0`，仍会先发 `server/discover`；法律之星仅支持 2025 版 `initialize`，fetch 层 404 回退继续生效
+- **测试**：补齐 manifest 版本门槛、DSH 0.3 配置 schema、Loader 创建/更新、legacy 探测兼容层、管理工具 register/output 契约的回归测试，共 11 项通过
+- **开发/发布环境**：devDependencies 补齐公开的 DSH 0.3 运行时包以便本地验证；GitHub Actions 的 Node 版本由 22 升至 24.22.3
+- **真实环境验证**：DSH Desktop 0.3.0-rc.2 中插件与 `mcp-lawstar` 均为 active，`lawstar_status` 显示 7 个工具在线，`mcp__lawstar__law_point_balance` 调用成功
+
 ## [1.2.0] - 2026-11-11
 
 - **适配 DSH 0.2.2-rc.1**：peer 依赖升级到 `@deepseek-ai/dsh-mcp-client@0.2.2-rc.1`、`dsh-storage-domain@0.2.2-rc.1`、`schemastery@~3.19.0`、`cordis@~4.1.0`；`engines.dsh` 调整为 `>=0.2.2-rc.1 <0.2.3`
